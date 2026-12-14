@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+env/
+.venv/
+
+# Python testing
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+
+# Environment variables and local credentials
+.env
+.env.*
+!.env.example
+/credentials/
+
+# Coverage
+.coverage
+htmlcov/
+
+# Downloaded datasets and generated outputs
+/data/
+/demo-output/
+
+# Local SQLite databases and sidecar files
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
