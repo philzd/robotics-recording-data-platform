@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sqlite3
 from contextlib import closing
@@ -19,8 +20,16 @@ BUNDLE_DIR = SITE_DIR / "bundles"
 QUEUE_PATH = SITE_DIR / "upload_queue.sqlite3"
 
 
-def build_bundle(manifest_path: Path) -> Path:
+def build_bundle(manifest_path: Path, recording_id: str | None = None) -> Path:
     """Package the manifest and its verified source files into a ZIP."""
+    if recording_id is not None and not re.fullmatch(
+        r"[A-Za-z0-9_-]{1,128}", recording_id
+    ):
+        raise ValueError(
+            "Recording IDs must contain 1 to 128 letters, digits, hyphens, "
+            "or underscores."
+        )
+
     body = manifest_path.read_bytes()
     manifest_checksum = hashlib.sha256(body).hexdigest()
     if manifest_path.name != f"export-{manifest_checksum}.json":
@@ -42,6 +51,13 @@ def build_bundle(manifest_path: Path) -> Path:
             with ZipFile(temporary_file, "w", compression=ZIP_STORED) as archive:
                 # Fixed ZIP metadata keeps the bundle identical on repeat runs.
                 archive.writestr(ZipInfo("manifest.json"), body)
+                if recording_id is not None:
+                    capture = {"schema_version": 1, "recording_id": recording_id}
+                    archive.writestr(
+                        ZipInfo("capture.json"),
+                        json.dumps(capture, sort_keys=True),
+                    )
+
                 for source_path in source_files:
                     member = ZipInfo(source_path.relative_to(PROJECT_ROOT).as_posix())
                     with source_path.open("rb") as source:
@@ -95,9 +111,13 @@ def main() -> None:
     """Create a capture bundle and queue it for transfer."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
+    parser.add_argument(
+        "--recording-id",
+        help="Stable ID to reuse when submitting a correction.",
+    )
     args = parser.parse_args()
 
-    bundle_path = build_bundle(args.manifest)
+    bundle_path = build_bundle(args.manifest, args.recording_id)
     count, status = queue_bundle(bundle_path)
 
     print(f"Bundle: {bundle_path.name}")
